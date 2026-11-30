@@ -767,10 +767,14 @@ test("ChatGPT の prompt-textarea で Enter は Shift+Enter にマッピング",
   assert.equal(dispatchedEvents[0].shiftKey, true);
 });
 
-function createChatGPTMarkdownComposer({ formSubmitButton = null } = {}) {
+function createChatGPTMarkdownComposer({ formSubmitButton = null, supportRequestSubmit = true } = {}) {
   const dispatchedEvents = [];
+  const requestedSubmitters = [];
   const form = {
-    querySelector: (selector) => (selector === submitSelector ? formSubmitButton : null)
+    querySelector: (selector) => (selector === submitSelector ? formSubmitButton : null),
+    ...(supportRequestSubmit
+      ? { requestSubmit: (submitter) => { requestedSubmitters.push(submitter); } }
+      : {}),
   };
   const target = {
     id: "",
@@ -779,7 +783,7 @@ function createChatGPTMarkdownComposer({ formSubmitButton = null } = {}) {
     closest: (selector) => (selector === "form" ? form : null),
     dispatchEvent: (e) => { dispatchedEvents.push(e); return true; }
   };
-  return { target, dispatchedEvents };
+  return { target, dispatchedEvents, requestedSubmitters };
 }
 
 test("ChatGPT の id なし新入力欄で Enter は Shift+Enter にマッピング", () => {
@@ -795,42 +799,62 @@ test("ChatGPT の id なし新入力欄で Enter は Shift+Enter にマッピン
 });
 
 for (const modifier of ["ctrlKey", "metaKey"]) {
-  test(`ChatGPT の新入力欄で ${modifier} + Enter はフォームの送信ボタンを押す`, () => {
+  test(`ChatGPT の新入力欄で ${modifier} + Enter はフォームを requestSubmit で送信する`, () => {
     const sendButton = createButton();
-    const { target, dispatchedEvents } = createChatGPTMarkdownComposer({ formSubmitButton: sendButton });
+    const { target, dispatchedEvents, requestedSubmitters } = createChatGPTMarkdownComposer({ formSubmitButton: sendButton });
     const context = loadHandler("https://chatgpt.com/", null);
     const event = createKeydownEvent(target, { [modifier]: true });
 
     context.handleCtrlEnter(event);
 
-    assert.equal(sendButton.clickCount, 1);
+    assert.deepEqual(requestedSubmitters, [sendButton]);
+    assert.equal(sendButton.clickCount, 0);
     assert.equal(dispatchedEvents.length, 0);
     assert.equal(event.preventDefaultCount, 1);
     assert.equal(event.stopImmediatePropagationCount, 1);
   });
 }
 
-test("ChatGPT の新入力欄で送信ボタンがない場合（生成中・入力欄が空）はパススルー", () => {
-  const { target, dispatchedEvents } = createChatGPTMarkdownComposer();
+test("ChatGPT の新入力欄で requestSubmit 非対応時は送信ボタンをクリックする", () => {
+  const sendButton = createButton();
+  const { target, dispatchedEvents } = createChatGPTMarkdownComposer({
+    formSubmitButton: sendButton,
+    supportRequestSubmit: false,
+  });
   const context = loadHandler("https://chatgpt.com/", null);
   const event = createKeydownEvent(target, { ctrlKey: true });
 
   context.handleCtrlEnter(event);
 
+  assert.equal(sendButton.clickCount, 1);
+  assert.equal(dispatchedEvents.length, 0);
+  assert.equal(event.preventDefaultCount, 1);
+  assert.equal(event.stopImmediatePropagationCount, 1);
+});
+
+test("ChatGPT の新入力欄で送信ボタンがない場合（生成中・入力欄が空）はパススルー", () => {
+  const { target, dispatchedEvents, requestedSubmitters } = createChatGPTMarkdownComposer();
+  const context = loadHandler("https://chatgpt.com/", null);
+  const event = createKeydownEvent(target, { ctrlKey: true });
+
+  context.handleCtrlEnter(event);
+
+  assert.equal(requestedSubmitters.length, 0);
   assert.equal(dispatchedEvents.length, 0);
   assert.equal(event.preventDefaultCount, 0);
   assert.equal(event.stopImmediatePropagationCount, 0);
 });
 
-test("ChatGPT の新入力欄で ChatGPT が処理済みの Ctrl+Enter は送信ボタンを押さない", () => {
+test("ChatGPT の新入力欄で ChatGPT が処理済みの Ctrl+Enter は送信しない", () => {
   const sendButton = createButton();
-  const { target } = createChatGPTMarkdownComposer({ formSubmitButton: sendButton });
+  const { target, requestedSubmitters } = createChatGPTMarkdownComposer({ formSubmitButton: sendButton });
   const context = loadHandler("https://chatgpt.com/", null);
   const event = createKeydownEvent(target, { ctrlKey: true });
   event.defaultPrevented = true;
 
   context.handleCtrlEnter(event);
 
+  assert.equal(requestedSubmitters.length, 0);
   assert.equal(sendButton.clickCount, 0);
   assert.equal(event.preventDefaultCount, 0);
 });
