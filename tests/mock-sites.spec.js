@@ -134,8 +134,21 @@ function createSiteFixture(site) {
       }
     });
 
+    const form = document.querySelector("form");
     const submitButton = document.querySelector('button[type="submit"]');
-    if (submitButton) {
+    if (form && submitButton) {
+      // Like ChatGPT's Home composer, both button click (without preventDefault) and
+      // form submit trigger submission; requestSubmit(submitButton) submits once
+      submitButton.addEventListener("click", () => {
+        window.fixtureState.submitCount += 1;
+      });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (event.submitter === submitButton) {
+          window.fixtureState.submitCount += 1;
+        }
+      });
+    } else if (submitButton) {
       submitButton.addEventListener("click", (event) => {
         event.preventDefault();
         window.fixtureState.submitCount += 1;
