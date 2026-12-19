@@ -30,7 +30,7 @@ const SITES = [
   {
     name: "Gemini",
     url: "https://gemini.google.com/app",
-    inputSelector: "div.ql-editor[contenteditable='true'], textarea",
+    inputSelector: "div[data-test-id='prompt-input'][contenteditable='true'], div.ql-editor[contenteditable='true'], textarea",
     inputType: "contenteditable",
     requiresAuth: true,
     notes: "Enter→改行, Ctrl+Enter→送信",

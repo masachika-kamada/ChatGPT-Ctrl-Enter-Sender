@@ -36,13 +36,16 @@ function isChatGPTComposer(target) {
   return target.id === "prompt-textarea" || !!target.hasAttribute?.("data-composer-markdown");
 }
 
+function isLexicalEditor(target) {
+  return target.getAttribute?.("role") === "textbox" &&
+    target.getAttribute("contenteditable") === "true" &&
+    target.hasAttribute("data-lexical-editor");
+}
+
 // copilot.com and copilot.cloud.microsoft serve the same chat editor as Microsoft 365 Copilot.
 // The editor is either the one with a fixed id or a Lexical editor without it.
 function isM365ChatEditor(target) {
-  return target.id === "m365-chat-editor-target-element" ||
-    (target.getAttribute?.("role") === "textbox" &&
-      target.getAttribute("contenteditable") === "true" &&
-      target.hasAttribute("data-lexical-editor"));
+  return target.id === "m365-chat-editor-target-element" || isLexicalEditor(target);
 }
 
 // Without chatUrl, every page on the host is handled (home, chat and code share the editor)
@@ -172,13 +175,17 @@ const SITE_BEHAVIORS = {
       const isTextarea = event.target.tagName === "TEXTAREA";
       // Let Shift+Enter pass through to site default
       const isShiftEnter = event.shiftKey && isEnterKey(event);
-      return (isQlEditor || isTextarea) && !isShiftEnter;
+      // Gemini replaced the Quill editor with a Lexical one in 2026-12
+      return (isQlEditor || isLexicalEditor(event.target) || isTextarea) && !isShiftEnter;
     },
     onEnter(event) {
+      // Lexical also inserts a paragraph on the native Enter unless it is prevented
+      if (isLexicalEditor(event.target)) event.preventDefault();
       event.stopImmediatePropagation();
       dispatchEnter(event.target, { shiftKey: true });
     },
     onCtrlEnter(event) {
+      if (isLexicalEditor(event.target)) event.preventDefault();
       event.stopImmediatePropagation();
       dispatchEnter(event.target, {});
     },

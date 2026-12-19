@@ -459,6 +459,79 @@ test("NotebookLM の送信ボタンがない場合は通常 Enter にフォー�
   assert.equal(event.stopImmediatePropagationCount, 1);
 });
 
+// ── Gemini tests ────────────────────────────────────────────────────────────
+
+function createGeminiLexicalTarget() {
+  const { target, dispatchedEvents } = createLexicalTarget({
+    attributes: { contenteditable: "true", "data-test-id": "prompt-input" }
+  });
+  target.classList = { contains: () => false };
+  target.hasAttribute = (name) => target.getAttribute(name) !== null;
+  return { target, dispatchedEvents };
+}
+
+test("Gemini の Lexical エディタで Enter を Shift+Enter にマッピングする", () => {
+  const context = loadHandler("https://gemini.google.com/app", createButton());
+  const { target, dispatchedEvents } = createGeminiLexicalTarget();
+  const event = createKeydownEvent(target);
+
+  context.handleCtrlEnter(event);
+
+  assert.equal(event.preventDefaultCount, 1);
+  assert.equal(event.stopImmediatePropagationCount, 1);
+  assert.equal(dispatchedEvents.length, 1);
+  assert.equal(dispatchedEvents[0].shiftKey, true);
+});
+
+test("Gemini の Lexical エディタで Ctrl+Enter を通常 Enter にマッピングする", () => {
+  const context = loadHandler("https://gemini.google.com/app/abc", createButton());
+  const { target, dispatchedEvents } = createGeminiLexicalTarget();
+  const event = createKeydownEvent(target, { ctrlKey: true });
+
+  context.handleCtrlEnter(event);
+
+  assert.equal(event.preventDefaultCount, 1);
+  assert.equal(event.stopImmediatePropagationCount, 1);
+  assert.equal(dispatchedEvents.length, 1);
+  assert.equal(dispatchedEvents[0].shiftKey, undefined);
+});
+
+test("Gemini の Lexical エディタで Shift+Enter はサイトに任せる", () => {
+  const context = loadHandler("https://gemini.google.com/app", createButton());
+  const { target, dispatchedEvents } = createGeminiLexicalTarget();
+  const event = createKeydownEvent(target, { shiftKey: true });
+
+  context.handleCtrlEnter(event);
+
+  assert.equal(event.preventDefaultCount, 0);
+  assert.equal(event.stopImmediatePropagationCount, 0);
+  assert.equal(dispatchedEvents.length, 0);
+});
+
+test("Gemini の Quill エディタでは従来どおり preventDefault せずに Shift+Enter を送る", () => {
+  const context = loadHandler("https://gemini.google.com/app", createButton());
+  const dispatchedEvents = [];
+  const target = {
+    tagName: "DIV",
+    contentEditable: "true",
+    classList: { contains: (name) => name === "ql-editor" },
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    dispatchEvent: (event) => {
+      dispatchedEvents.push(event);
+      return true;
+    }
+  };
+  const event = createKeydownEvent(target);
+
+  context.handleCtrlEnter(event);
+
+  assert.equal(event.preventDefaultCount, 0);
+  assert.equal(event.stopImmediatePropagationCount, 1);
+  assert.equal(dispatchedEvents.length, 1);
+  assert.equal(dispatchedEvents[0].shiftKey, true);
+});
+
 // ── Kimi tests ──────────────────────────────────────────────────────────────
 
 test("Kimi の Enter は Shift+Enter にマッピングする", () => {
