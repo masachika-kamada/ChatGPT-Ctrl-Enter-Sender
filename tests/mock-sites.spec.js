@@ -33,6 +33,13 @@ const MOCK_SITES = [
     inputSelector: "#prompt",
   },
   {
+    name: "Gemini Lexical editor",
+    url: "https://gemini.google.com/app",
+    route: "https://gemini.google.com/**",
+    markup: '<div data-test-id="prompt-input" contenteditable="true" role="textbox" data-lexical-editor="true"></div>',
+    inputSelector: "[data-test-id='prompt-input']",
+  },
+  {
     name: "Copilot",
     url: "https://copilot.microsoft.com/",
     route: "https://copilot.microsoft.com/**",
